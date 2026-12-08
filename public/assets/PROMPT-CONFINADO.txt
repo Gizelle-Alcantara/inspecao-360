@@ -1,0 +1,4 @@
+Built-in image_gen tool. Synthetic concrete texture for the navigable 3D confined-space scene.
+
+Use case: photorealistic-natural. Asset type: seamless tileable PBR-style base color texture for real time 3D industrial confined-space safety simulator. Create a flat orthographic close-up square texture of aged gray poured concrete in a service shaft, fine aggregate, subtle damp mineral stains, small pits, hairline cracks, realistic rough surface. Uniform diffuse lighting, no perspective, no shadows, no highlights baked in, no objects, no metal, no text, no large distinctive cracks. Left-right and top-bottom edges tile seamlessly. Neutral gray with very subtle desaturated brown weathering. High detail 1024x1024.
+

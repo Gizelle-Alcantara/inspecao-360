@@ -4,6 +4,20 @@ Simulador de vistoria em um galpão de manutenção com cinco situações de seg
 
 ## Cenários realistas
 
+### Espaço confinado com movimentação em 3D
+
+Abra `public/confinado.html` pelo servidor local ou site publicado. O cenário oferece acesso vertical de oito metros, escada, corredor e câmara de inspeção com concreto texturizado, estruturas metálicas, tubulações, sombras e lanterna. O operário é representado pela câmera em primeira pessoa. Existem deslocamento real em três dimensões, colisões contra paredes e proteção contra caminhada sobre a abertura.
+
+Na tela comum, WASD move o operário; arrastar muda o olhar; as setas movem/giram. E aciona a descida, subida ou saída quando próximo do acesso; C comunica ao vigia; L alterna a lanterna; P pausa. No celular há controles de toque. No modo Shinecon, mire por dois segundos nos marcadores de deslocamento, escada, comunicação e saída. Cada avanço virtual percorre 0,9 m. Um controle Bluetooth compatível com o mapeamento padrão de gamepad também pode ser usado.
+
+A luz ambiente diminui com a profundidade e o afastamento da entrada. Ao alcançar a câmara, ocorre uma redução simulada da iluminação de trabalho: o avanço é interrompido e o exercício orienta comunicar ao vigia, retornar, subir e sair. O retorno antecipado também está disponível. A interface permanece legível, a pausa interrompe os movimentos e há um comando permanente para encerrar a simulação. O relatório registra o percurso e as etapas realizadas.
+
+O percentual de luz é apenas um efeito visual, sem equivalência com lux, condições atmosféricas ou limites de exposição. Autorização de entrada, vigia, comunicação, monitoramento atmosférico e resgate são premissas simuladas, não avaliações realizadas pelo aplicativo. Referência didática: [NR-33 — Ministério do Trabalho e Emprego](https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/norma-regulamentadora-no-33-nr-33). O módulo deve ser revisado por responsável técnico antes de uso profissional e não constitui certificação.
+
+Este módulo requer WebGL 2 e usa Three.js 0.180.0, incluído localmente em `public/vendor` com sua licença MIT; nenhuma CDN é necessária. A textura sintética de concreto está em `public/assets/concreto-confinado.png` e seu prompt em `PROMPT-CONFINADO.txt`. Faça o exercício sentado: todo deslocamento é virtual. A compatibilidade dos sensores e o conforto precisam ser validados no Xiaomi utilizado.
+
+### Galpão, obra e oficina em 360°
+
 A página inicial também oferece três ambientes em `public/treinamento.html`, com nove situações de risco e perguntas específicas:
 
 - Galpão logístico: passagem obstruída, derramamento desconhecido e cabo danificado.
@@ -18,7 +32,7 @@ O módulo não usa dependências externas: `panorama.js` faz a projeção, `scen
 
 ### Verificação local
 
-Execute `node --test tests/*.test.cjs` para verificar a projeção, a volta completa, o alinhamento dos marcadores, as proporções das imagens e os arquivos referenciados. Os testes não substituem a validação visual e dos sensores no aparelho.
+Execute `node --test` para verificar a projeção, a volta completa, o alinhamento dos marcadores, as proporções das imagens e os arquivos referenciados. A suíte também cobre colisões e acesso contextual no espaço confinado, iluminação progressiva, pausa, retorno antecipado e percurso completo até a saída. Um teste aciona os handlers reais da página com adaptadores de DOM e renderização; a geometria e o caminho livre pelo poço/corredor são verificados com a biblioteca Three.js. Esses testes não executam a GPU nem substituem a validação visual e dos sensores no aparelho.
 
 O treinamento precisa ser revisado pelo responsável de segurança antes de uso profissional. Não substitui treinamentos obrigatórios, procedimentos da organização ou certificação. Faça a prática sentado, em área livre de obstáculos, e interrompa em caso de desconforto. A orientação pelos sensores precisa ser validada no modelo de Xiaomi utilizado.
 
