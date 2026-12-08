@@ -23,6 +23,15 @@ body.vr{overflow:hidden} body.vr .viewer{position:fixed;inset:0;z-index:15;borde
 <header><div class="brand"><span class="logo" aria-hidden="true">◎</span> Laboratório SST</div><span class="small">Treinamento prático</span></header>
 <main>
   <section class="intro"><p class="eyebrow">SIMULADOR DE SEGURANÇA DO TRABALHO</p><h1>Inspeção 360°</h1><p>Explore o galpão de manutenção, identifique condições inseguras e decida como agir.</p></section>
+  <section style="grid-column:1/-1;background:#1a2525;border:1px solid #506243;border-radius:1rem;padding:1.2rem" aria-label="Novos cenários realistas">
+    <p class="eyebrow">NOVOS AMBIENTES · 9 SITUAÇÕES DE RISCO</p><h2 style="margin:.5rem 0">Pratique em cenários realistas</h2>
+    <p class="small">Escolha um ambiente para identificar riscos e responder às perguntas. Imagens sintéticas com aparência fotográfica; exploração de vistas planas, sem panorama de 360°.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem">
+      <a href="treinamento.html?scene=0" style="color:inherit;text-decoration:none;background:#293637;border-radius:.7rem;overflow:hidden"><img src="assets/galpao.png" alt="Galpão com caixas na passagem, líquido no piso e cabo danificado" style="display:block;width:100%;aspect-ratio:16/9;object-fit:cover"><span style="display:block;padding:1rem">Galpão logístico →</span></a>
+      <a href="treinamento.html?scene=1" style="color:inherit;text-decoration:none;background:#293637;border-radius:.7rem;overflow:hidden"><img src="assets/obra.png" alt="Obra com abertura no piso, entulho e escada instável" style="display:block;width:100%;aspect-ratio:16/9;object-fit:cover"><span style="display:block;padding:1rem">Canteiro de obras →</span></a>
+      <a href="treinamento.html?scene=2" style="color:inherit;text-decoration:none;background:#293637;border-radius:.7rem;overflow:hidden"><img src="assets/oficina.png" alt="Oficina com esmeril sem proteção, óleo no piso e extintor obstruído" style="display:block;width:100%;aspect-ratio:16/9;object-fit:cover"><span style="display:block;padding:1rem">Oficina de manutenção →</span></a>
+    </div>
+  </section>
   <section class="viewer" id="viewer" aria-label="Vista interativa do galpão">
     <div class="eye" id="left"><canvas aria-label="Galpão de manutenção em 3D"></canvas><div class="scene-label">GALPÃO DE MANUTENÇÃO</div><div class="panel" hidden></div><div class="cursor" hidden></div></div>
     <div class="eye right" id="right" hidden><canvas aria-hidden="true"></canvas><div class="scene-label">GALPÃO DE MANUTENÇÃO</div><div class="panel" aria-hidden="true" hidden></div><div class="cursor" hidden></div></div>

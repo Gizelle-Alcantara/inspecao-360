@@ -1,0 +1,7 @@
+Assets generated with the built-in image_gen tool. Synthetic photographic scenes, not photographs of actual workplaces.
+
+galpao.png — Photorealistic first-person wide-angle logistics warehouse, boxes obstructing pedestrian walkway on left, liquid spill in center, frayed extension cable beside workbench on right. No people, labels or UI. Natural industrial lighting, landscape composition.
+
+obra.png — Photorealistic first-person unfinished construction interior. Unguarded floor opening on left, rubble obstructing passage in center, ladder supported on uneven rubble on right. No people, labels or UI. Concrete, brick, daylight, landscape composition.
+
+oficina.png — Photorealistic first-person metalworking workshop. Grinder missing wheel protection on left, oil puddle in center, fire extinguisher obstructed by crates on right. No people, labels or UI. Worn industrial materials, landscape composition.
