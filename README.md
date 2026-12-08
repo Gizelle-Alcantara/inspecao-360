@@ -4,6 +4,12 @@ Simulador de vistoria em um galpão de manutenção com cinco situações de seg
 
 ## Cenários realistas
 
+### Sons dos ambientes
+
+Todos os módulos incluem áudio sintetizado localmente pela Web Audio API, sem gravações externas, CDN ou acesso ao microfone. Galpão e oficina têm motores e ventilação com perfis diferentes; a obra usa ruído de máquinas pulsante. No espaço confinado há ventilação, eco variável com a profundidade, passos sincronizados à caminhada, degraus metálicos, rádio, interruptor da lanterna e um aviso curto ao reduzir a iluminação. As perguntas também têm sinais de seleção, resposta e conclusão.
+
+O áudio começa após uma interação do usuário. No galpão 3D original, use **Ativar som** na lateral; nos demais módulos ele é iniciado pelo botão de início da prática. Há controles de volume e silenciamento, com preferência salva no navegador. Pausar o espaço confinado silencia o áudio; sair interrompe as fontes, e abas ocultas ficam sem som. Avisos visuais permanecem disponíveis, inclusive se o navegador não oferecer áudio. Os sons são representações didáticas e não reproduzem sinais de alarme de uma instalação específica.
+
 ### Espaço confinado com movimentação em 3D
 
 Abra `public/confinado.html` pelo servidor local ou site publicado. O cenário oferece acesso vertical de oito metros, escada, corredor e câmara de inspeção com concreto texturizado, estruturas metálicas, tubulações, sombras e lanterna. O operário é representado pela câmera em primeira pessoa. Existem deslocamento real em três dimensões, colisões contra paredes e proteção contra caminhada sobre a abertura.

@@ -40,6 +40,7 @@ body.vr{overflow:hidden} body.vr .viewer{position:fixed;inset:0;z-index:15;borde
     <div class="rotate">Gire o celular para a horizontal.</div>
   </section>
   <aside>
+    <div id="soundControls" style="font-size:12px;display:flex;align-items:center;flex-wrap:wrap;gap:6px" aria-label="Sons do ambiente"></div>
     <p class="eyebrow">MISSÃO</p><h2>Vistoria de rotina</h2><p>Inspecione os pontos e escolha a primeira medida para cada situação.</p>
     <progress id="progress" max="5" value="0" aria-label="Locais vistoriados"></progress><p id="count" role="status">0 de 5 pontos vistoriados</p>
     <div class="points" id="points"></div><button class="full" id="restart">Reiniciar vistoria</button>
@@ -49,8 +50,11 @@ body.vr{overflow:hidden} body.vr .viewer{position:fixed;inset:0;z-index:15;borde
   <section class="result" id="result" aria-live="polite" hidden></section>
   <p class="footer small">Exercício didático de tomada de decisão em um cenário fictício.</p>
 </main>
+<script src="environment-audio.js"></script>
 <script>
 'use strict';
+const sound=window.EnvironmentAudio?new window.EnvironmentAudio.Soundscape():null;
+sound?.mount(document.getElementById('soundControls'),()=>'oficina');
 const points = [
   {name:'Circulação', pos:[-5.4,1,-4.8], desc:'Uma poça atravessa a faixa de pedestres perto da bancada. Pessoas passam pelo local.',
     choices:['Pedir que todos atravessem devagar','Isolar a área e acionar o responsável pela limpeza','Aguardar a próxima ronda'], correct:1,
@@ -240,10 +244,12 @@ function showPanel() {
   blockedUntil=performance.now()+400;
 }
 function openPoint(i){
+  sound?.event('select');
   active=i;feedback=answers.has(i);showPanel();
 }
 function pick(i){
   if(active===null)return;
+  sound?.event(active>=0&&!feedback?(i===points[active].correct?'correct':'review'):'select');
   if(active===-1){active=null;}
   else if(feedback){active=answers.size===points.length?-1:null;feedback=false;}
   else{answers.set(active,i);feedback=true;update();}
@@ -284,6 +290,7 @@ function message(text,alertUser=false){
   if(alertUser)window.alert(text);
 }
 async function startVR(){
+  sound?.unlock();sound?.start('oficina');
   if(!window.isSecureContext){
     message('Abra o simulador por HTTPS no celular para usar os sensores. O modo de tela comum continua disponível.',true);return;
   }

@@ -2,6 +2,8 @@ import * as THREE from './vendor/three.module.js';
 import {buildEnvironment} from './confined-environment.js';
 
 const $=id=>document.getElementById(id),sim=new window.ConfinedSpace.Simulation();
+const sound=window.EnvironmentAudio?new window.EnvironmentAudio.Soundscape():null;
+sound?.mount($('soundControls'),()=>'confinado',()=>active);
 const overlay=$('overlay'),ctx=overlay.getContext('2d');
 const keys=new Set(),touch=new Set(),rad=Math.PI/180;
 let renderer,scene,camera,hemi,daylight,torch,torchTarget,ready=false,active=false,vr=false,frameId,last=0;
@@ -49,17 +51,19 @@ async function initialize(){
   ready=true;
 }
 async function begin(){
+  sound?.unlock();
   $('begin').disabled=true;$('begin').textContent='Preparando ambiente…';$('error').textContent='';$('loading').hidden=false;
   try{
     if(location.protocol==='file:')throw Error('Abra pelo site publicado ou execute node serve.cjs e acesse http://127.0.0.1:4173.');
     await initialize();sim.reset();yaw=0;pitch=-.25;lampOn=true;active=true;last=performance.now();previousPhase='surface';announcedIncident=false;dirty=true;lastPose='';
     $('intro').hidden=true;$('play').hidden=false;$('report').hidden=true;$('pausePanel').hidden=true;$('loading').hidden=true;
     say('Siga a faixa amarela até a escada. Desça somente pelo comando de acesso.');
-    resize();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(frame);
+    sound?.start('confinado');resize();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(frame);
   }catch(error){$('error').textContent='Não foi possível iniciar o cenário: '+error.message+' O navegador precisa oferecer WebGL 2.';$('loading').hidden=true;}
   finally{$('begin').disabled=false;$('begin').textContent='Iniciar exploração 3D';}
 }
 function stop(){
+  sound?.stop();
   active=false;keys.clear();touch.clear();drag=null;cancelAnimationFrame(frameId);clearTimeout(sensorTimer);vr=false;document.body.classList.remove('vr');
   $('play').hidden=true;$('intro').hidden=false;$('report').hidden=true;$('pausePanel').hidden=true;
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock();}catch{}
@@ -85,18 +89,20 @@ window.addEventListener('deviceorientation',e=>{
   pitch=clamp(sensorOffset.pitch+raw.pitch-calibration.pitch,-85*rad,85*rad);dirty=true;
 });
 function contextAction(){if(sim.actions.descend)perform('descend');else if(sim.actions.ascend)perform('ascend');else if(sim.actions.leave)perform('leave');}
+function toggleLamp(){lampOn=!lampOn;sound?.event('lamp');dirty=true;}
 function perform(action){
   if(action==='report'){vr=false;document.body.classList.remove('vr');$('report').hidden=false;resize();return;}
   if(sim.paused||sim.finished)return;
   if(action==='advance'){sim.step(yaw);}
   if(action==='descend'&&sim.descend()){if(!vr){yaw=Math.PI;pitch=-.3;}say('Descida controlada pela escada. Você pode pausar a qualquer momento.');}
   if(action==='ascend'&&sim.ascend()){if(!vr){yaw=Math.PI;pitch=.35;}say('Retornando ao acesso externo pela escada.');}
-  if(action==='talk'&&sim.communicate())say(sim.incident?'Vigia informado sobre a redução da iluminação. Retorne à escada e saia.':'Comunicação simulada estabelecida com o vigia.',sim.incident);
+  if(action==='talk'&&sim.communicate()){sound?.event('radio');say(sim.incident?'Vigia informado sobre a redução da iluminação. Retorne à escada e saia.':'Comunicação simulada estabelecida com o vigia.',sim.incident);}
   if(action==='leave'&&sim.leave())report();
   cooldown=performance.now()+950;hold=null;dirty=true;
 }
-function pause(){if(!active||sim.finished)return;sim.paused=!sim.paused;keys.clear();touch.clear();sim.autoStep=null;hold=null;$('pausePanel').hidden=!sim.paused;setText('pause',sim.paused?'Continuar':'Pausar');}
+function pause(){if(!active||sim.finished)return;sim.paused=!sim.paused;sound?.pause(sim.paused);keys.clear();touch.clear();sim.autoStep=null;hold=null;$('pausePanel').hidden=!sim.paused;setText('pause',sim.paused?'Continuar':'Pausar');}
 function report(){
+  sound?.event('complete');
   const s=sim.summary,items=[['Descida pela escada',s.descended],['Câmara alcançada e redução de luz identificada',s.explored],['Condição comunicada ao vigia',s.communicated],['Retorno e subida pela escada',s.ascended],['Saída para a área externa',s.exited]];
   $('reportBody').innerHTML='<ul>'+items.map(([name,ok])=>`<li>${ok?'✓':'○'} ${name}${ok?'':' — revisar na próxima prática'}</li>`).join('')+`</ul><p>${s.distance.toFixed(1)} m percorridos · profundidade máxima ${s.maxDepth.toFixed(1)} m · ${s.elapsed} s de prática.</p><p>Valores e condições inteiramente simulados. Revise a tomada de decisão e os procedimentos reais com o responsável pelo treinamento.</p>`;
   $('report').hidden=vr;
@@ -144,7 +150,7 @@ function pollGamepad(dt){
   const pad=navigator.getGamepads?.()[0];if(!pad)return{forward:0,strafe:0};
   const dead=n=>Math.abs(n||0)>.18?n:0;
   yaw=wrap(yaw-dead(pad.axes[2])*dt*1.5);pitch=clamp(pitch-dead(pad.axes[3])*dt*1.2,-85*rad,85*rad);
-  [0,1,3,9].forEach(i=>{if(pad.buttons[i]?.pressed&&!gamepadButtons[i]){if(i===0)contextAction();if(i===1)perform('talk');if(i===3){lampOn=!lampOn;dirty=true;}if(i===9)pause();}gamepadButtons[i]=!!pad.buttons[i]?.pressed;});
+  [0,1,3,9].forEach(i=>{if(pad.buttons[i]?.pressed&&!gamepadButtons[i]){if(i===0)contextAction();if(i===1)perform('talk');if(i===3)toggleLamp();if(i===9)pause();}gamepadButtons[i]=!!pad.buttons[i]?.pressed;});
   return{forward:-dead(pad.axes[1]),strafe:dead(pad.axes[0])};
 }
 function frame(now){
@@ -152,13 +158,14 @@ function frame(now){
   const pad=pollGamepad(dt),forward=(keys.has('w')||keys.has('arrowup')||touch.has('forward')?1:0)-(keys.has('s')||keys.has('arrowdown')||touch.has('back')?1:0)+pad.forward;
   const strafe=(keys.has('d')||touch.has('right')?1:0)-(keys.has('a')||touch.has('left')?1:0)+pad.strafe;
   if(!sim.paused){if(keys.has('arrowleft'))yaw+=dt*1.2;if(keys.has('arrowright'))yaw-=dt*1.2;}
-  sim.update(dt,{forward,strafe,yaw});
+  const before={...sim.position};sim.update(dt,{forward,strafe,yaw});
+  if(!sim.paused){sound?.movement(Math.hypot(sim.position.x-before.x,sim.position.y-before.y,sim.position.z-before.z),!!sim.motion||['descending','ascending'].includes(previousPhase));sound?.enclosure(sim.depth);}
   if(previousPhase!==sim.phase){
     if(sim.phase==='inside'){if(!vr){yaw=0;pitch=-.08;}say('Percorra o corredor. A luz ambiente diminui à medida que você se afasta da entrada.');}
     if(sim.phase==='surface'&&sim.ascended){if(!vr){yaw=Math.PI;pitch=-.15;}say('Você alcançou o acesso externo. Afaste-se da abertura e selecione Sair.');}
     previousPhase=sim.phase;
   }
-  if(sim.incident&&!announcedIncident){announcedIncident=true;say('Redução da iluminação de trabalho: interrompa o avanço, comunique ao vigia e retorne à saída.',true);}
+  if(sim.incident&&!announcedIncident){announcedIncident=true;sound?.event('alarm');say('Redução da iluminação de trabalho: interrompa o avanço, comunique ao vigia e retorne à saída.',true);}
   if(now-uiAt>100){updateHud();uiAt=now;}
   camera.position.set(sim.position.x,sim.position.y,sim.position.z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();
   const pose=[sim.position.x,sim.position.y,sim.position.z,yaw,pitch,lampOn,vr].join(',');if(pose!==lastPose){dirty=true;lastPose=pose;}
@@ -186,12 +193,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!s
 window.addEventListener('keydown',e=>{
   if(!active)return;const key=e.key.toLowerCase();
   if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)){e.preventDefault();keys.add(key);}
-  if(e.repeat)return;if(key==='e')contextAction();if(key==='c')perform('talk');if(key==='l'){lampOn=!lampOn;dirty=true;}if(key==='p')pause();if(key==='escape')stop();
+  if(e.repeat)return;if(key==='e')contextAction();if(key==='c')perform('talk');if(key==='l')toggleLamp();if(key==='p')pause();if(key==='escape')stop();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 document.querySelectorAll('[data-move]').forEach(button=>{
   button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);touch.add(button.dataset.move);});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>touch.delete(button.dataset.move));
 });
-$('begin').onclick=begin;$('action').onclick=contextAction;$('talk').onclick=()=>perform('talk');$('lamp').onclick=()=>{lampOn=!lampOn;dirty=true;};
+$('begin').onclick=begin;$('action').onclick=contextAction;$('talk').onclick=()=>perform('talk');$('lamp').onclick=toggleLamp;
 $('vr').onclick=toggleVR;$('center').onclick=center;$('pause').onclick=pause;$('resume').onclick=pause;$('quit').onclick=stop;$('pauseQuit').onclick=stop;$('finish').onclick=stop;$('again').onclick=begin;

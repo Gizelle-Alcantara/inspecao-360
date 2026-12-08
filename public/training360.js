@@ -9,6 +9,8 @@
   let phase='hunt',current=0,done=new Set(),score=0,feedback='',anchor=null;
   let targets=[],hover=null,hoverAt=0,blockedUntil=0,drag=null,raf=0,dirty=true,sensorTimer;
   const scene=()=>scenes[sceneIndex],setNotice=message=>{$('notice').textContent=message;};
+  const sound=window.EnvironmentAudio?new window.EnvironmentAudio.Soundscape():null;
+  sound?.mount($('soundControls'),()=>scene().file,()=>running);
   scenes.forEach((s,i)=>{
     const card=document.createElement('button');card.className='scene-card';card.type='button';
     card.innerHTML=`<img src="assets/${s.file}.png" alt="${s.name}" loading="lazy"><span>${s.name}</span><small>360° × 180° · 3 situações de risco</small>`;
@@ -30,6 +32,7 @@
   window.addEventListener('deviceorientation',pose);
   function center(){calibration=raw;yaw=0;pitch=-18*rad;sensorYawOffset=yaw;sensorPitchOffset=pitch;anchor={yaw,pitch};hover=null;dirty=true;}
   async function start(vr){
+    sound?.unlock();
     if(starting)return;const ticket=++attempt;starting=true;$('start').disabled=$('vrStart').disabled=true;$('status').textContent='';
     try{
       if(location.protocol==='file:')throw new Error('Para carregar o panorama com segurança, abra o site publicado ou execute node serve.cjs na pasta do projeto e acesse http://127.0.0.1:4173.');
@@ -41,7 +44,7 @@
       try{await screen.orientation.lock('landscape');}catch{}
       if(!renderer)renderer=new P.Viewer($('panorama'));
       await renderer.load(`assets/${scene().file}-360.png`);if(ticket!==attempt)return;
-      $('loading').hidden=true;running=true;anchor={yaw,pitch};dirty=true;
+      $('loading').hidden=true;running=true;anchor={yaw,pitch};dirty=true;sound?.start(scene().file);
       setNotice(vr?'Mire por 2 segundos para selecionar • faça a prática sentado':'Arraste para olhar em 360° • clique nos marcadores • use também as setas');
       if(vr&&!window.isSecureContext)setNotice('Sensores exigem HTTPS no celular. Sem sensores, use toque fora dos óculos.');
       cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);clearTimeout(sensorTimer);
@@ -49,12 +52,12 @@
     }catch(error){if(ticket===attempt){stop();$('status').textContent=error.message;}}
     finally{if(ticket===attempt){starting=false;$('start').disabled=$('vrStart').disabled=false;}}
   }
-  function stop(){attempt++;running=false;starting=false;clearTimeout(sensorTimer);cancelAnimationFrame(raf);$('home').hidden=false;$('stage').hidden=true;$('loading').hidden=true;$('start').disabled=$('vrStart').disabled=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock();}catch{}}
+  function stop(){sound?.stop();attempt++;running=false;starting=false;clearTimeout(sensorTimer);cancelAnimationFrame(raf);$('home').hidden=false;$('stage').hidden=true;$('loading').hidden=true;$('start').disabled=$('vrStart').disabled=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock();}catch{}}
   function lines(value,width,size){ctx.font=`${size}px system-ui`;const result=[];let line='';for(const word of value.split(' ')){const next=line?`${line} ${word}`:word;if(line&&ctx.measureText(next).width>width){result.push(line);line=word;}else line=next;}if(line)result.push(line);return result;}
   function text(value,x,y,width,size=16,color='#eef8fa'){ctx.fillStyle=color;ctx.textAlign='center';const rows=lines(value,width,size);rows.forEach((line,i)=>ctx.fillText(line,x,y+i*size*1.35));return y+(rows.length-1)*size*1.35;}
   function button(label,x,y,w,h,action,id,eye,font=14){ctx.fillStyle=hover===id?'#387866':'#173743';ctx.fillRect(x-w/2,y,w,h);ctx.strokeStyle='#65ddbd';ctx.strokeRect(x-w/2,y,w,h);const rows=lines(label,w-20,font),top=y+(h-rows.length*font*1.35)/2+font;text(label,x,top,w-20,font);targets.push({x:x-w/2,y,w,h,action,id,eye});}
   function gazePosition(x,w,h){if(phase==='hunt'||!stereo||!anchor)return[x+w/2,h/2];return[x+P.clamp(w/2+P.wrap(yaw-anchor.yaw)*w*1.4,12,w-12),P.clamp(h/2-(pitch-anchor.pitch)*h*1.6,12,h-12)];}
-  function transition(next){phase=next;anchor={yaw,pitch};hover=null;blockedUntil=performance.now()+550;dirty=true;if(next==='result'){try{localStorage.setItem('seguranca-vr-result',JSON.stringify({score,scene:scene().name}));}catch{}$('saved').textContent=`Última prática: ${score}/3 respostas corretas.`;}}
+  function transition(next){sound?.event(next==='feedback'?(feedback.startsWith('Resposta correta.')?'correct':'review'):next==='result'?'complete':'select');phase=next;anchor={yaw,pitch};hover=null;blockedUntil=performance.now()+550;dirty=true;if(next==='result'){try{localStorage.setItem('seguranca-vr-result',JSON.stringify({score,scene:scene().name}));}catch{}$('saved').textContent=`Última prática: ${score}/3 respostas corretas.`;}}
   function eye(x,w,h,eyeIndex){
     ctx.save();ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();ctx.fillStyle='#10252dd9';ctx.fillRect(x,0,w,70);
     text(`${scene().name.toUpperCase()} · 360°`,x+w/2,25,w-20,Math.min(14,w/24),'#a9c8d0');text(`Riscos identificados: ${done.size}/3`,x+w/2,51,w-20,16);
