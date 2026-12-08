@@ -1,14 +1,30 @@
 <!doctype html>
 <html lang="pt-BR">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10252d">
-<title>Segurança em Foco • Treinamento VR</title>
+<title>Cenários 360° · Inspeção de Segurança</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#10252d;color:#eef8fa;font:17px system-ui}main{max-width:760px;margin:auto;padding:40px 24px}small{color:#65ddbd;letter-spacing:2px}h1{font-size:clamp(32px,7vw,54px);line-height:1.05}p{line-height:1.6;color:#c0d3d9}button{border:0;border-radius:12px;background:#65ddbd;color:#10252d;padding:16px 22px;font:bold 16px system-ui;cursor:pointer;margin:6px}button.secondary{background:#29434e;color:white}.box{padding:20px;background:#19343e;border:1px solid #35535e;border-radius:18px;margin:24px 0}canvas{display:block;width:100vw;height:100dvh;touch-action:none}#stage{display:none}#controls{position:fixed;bottom:12px;left:0;right:0;text-align:center}#controls button{padding:9px 14px;font-size:13px}#notice{position:fixed;top:10px;left:10%;right:10%;text-align:center;font-size:13px;background:#10252ddd;padding:8px;border-radius:8px;pointer-events:none}
-.scene-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0 30px}.scene-card{padding:0;margin:0;overflow:hidden;background:#19343e;color:#fff;text-align:left;border:2px solid transparent}.scene-card.selected{border-color:#65ddbd}.scene-card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}.scene-card span{display:block;padding:12px 10px 4px}.scene-card small{display:block;font-size:11px;letter-spacing:0;padding:0 10px 14px}@media(max-width:540px){.scene-grid{grid-template-columns:1fr}.scene-card{display:grid;grid-template-columns:110px 1fr}.scene-card img{grid-row:span 2;height:100%}} 
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#10252d;color:#eef8fa;font:17px system-ui}main{max-width:900px;margin:auto;padding:40px 24px}a{color:#65ddbd}small{color:#65ddbd;letter-spacing:2px}h1{font-size:clamp(32px,7vw,56px);line-height:1.05}p{line-height:1.6;color:#c0d3d9}button{border:0;border-radius:12px;background:#65ddbd;color:#10252d;padding:16px 22px;font:bold 16px system-ui;cursor:pointer;margin:6px}button:focus-visible,a:focus-visible{outline:3px solid #ffce6c;outline-offset:4px}button:disabled{opacity:.5;cursor:wait}button.secondary{background:#29434e;color:white}.box{padding:20px;background:#19343e;border:1px solid #35535e;border-radius:18px;margin:24px 0}.scene-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0 30px}.scene-card{padding:0;margin:0;overflow:hidden;background:#19343e;color:#fff;text-align:left;border:2px solid transparent}.scene-card.selected{border-color:#65ddbd}.scene-card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}.scene-card span{display:block;padding:12px 10px 4px}.scene-card small{display:block;font-size:11px;letter-spacing:0;padding:0 10px 14px}#stage{position:fixed;inset:0;background:#10252d}canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}#panorama{pointer-events:none}#view{cursor:grab}#view:active{cursor:grabbing}#controls{position:absolute;bottom:7px;left:0;right:0;text-align:center}#controls button{padding:8px 10px;font-size:12px;margin:3px}#notice{position:absolute;top:73px;left:5%;right:5%;text-align:center;font-size:11px;background:#10252da0;padding:4px;border-radius:8px;pointer-events:none}#loading{position:absolute;inset:0;display:grid;place-items:center;background:#10252d;pointer-events:none}#status{color:#ffce6c}@media(max-width:540px){.scene-grid{grid-template-columns:1fr}.scene-card{display:grid;grid-template-columns:110px 1fr}.scene-card img{grid-row:span 2;height:100%}}
 </style>
-<main id="home"><small>SEGURANÇA EM FOCO / VR</small><h1>Aprenda a reconhecer riscos.</h1><p>Uma visita virtual a um galpão: encontre três situações de risco e escolha uma conduta segura.</p><div class="box"><b>Para Xiaomi Android + VR Shinecon</b><p>Comece sem os óculos. Use o celular na horizontal. No modo VR, mantenha a mira sobre uma opção por 2 segundos para selecionar. No computador ou sem sensor, arraste a cena e clique nas opções.</p><p>Use sentado, em local livre de obstáculos. Esta demonstração educativa não substitui treinamento obrigatório, orientação profissional ou procedimentos da empresa.</p></div><button id="start">Iniciar no celular / computador</button><button id="vrStart" class="secondary">Iniciar com tela dividida VR</button><p id="saved"></p></main>
-<section id="stage"><canvas id="view" aria-label="Simulação visual de segurança no trabalho"></canvas><div id="notice"></div><div id="controls"><button id="mode">Tela dividida</button><button id="center">Centralizar</button><button id="exit">Sair</button></div></section>
-<script src="treinamento.js"></script>
+</head>
+<body>
+<main id="home">
+  <a href="index.html">← Voltar à Inspeção 360°</a>
+  <p><small>SEGURANÇA EM FOCO / 360°</small></p>
+  <h1>Olhe ao redor.<br>Reconheça os riscos.</h1>
+  <p>Explore três ambientes em panoramas esféricos de 360° × 180°. Encontre os riscos, escolha uma conduta e confira a explicação.</p>
+  <h2>Escolha o ambiente</h2><div id="scenes" class="scene-grid" aria-label="Ambientes de treinamento"></div>
+  <div class="box"><b>Xiaomi Android + VR Shinecon</b><p>Comece sem os óculos. Na tela comum, arraste ou use as setas para olhar em qualquer direção e clique nos marcadores. Para os óculos, abra em HTTPS, gire o celular para a horizontal e escolha a tela dividida. Permita os sensores, centralize e encaixe o celular. Mire por 2 segundos para selecionar; nas perguntas, mova a cabeça suavemente para conduzir a mira até uma opção.</p><p>As cenas são sintéticas, geradas por IA. A visão gira a partir de um ponto fixo, sem deslocamento pelo ambiente ou profundidade estereoscópica. Use sentado, em local livre de obstáculos. Este exercício não substitui treinamentos obrigatórios nem procedimentos da organização.</p></div>
+  <button id="start">Explorar cenário 360°</button><button id="vrStart" class="secondary">Tela dividida · Shinecon</button>
+  <p id="status" role="alert"></p><p id="saved"></p><noscript>Ative o JavaScript para iniciar o treinamento.</noscript>
+</main>
+<section id="stage" hidden aria-label="Treinamento panorâmico">
+  <canvas id="panorama" aria-hidden="true"></canvas><canvas id="view" aria-label="Vista 360°. Arraste ou use as setas para explorar e clique nos marcadores."></canvas>
+  <div id="notice" role="status"></div><div id="loading" hidden>Carregando panorama 360°…</div>
+  <div id="controls"><button id="mode">Tela dividida</button><button id="center">Centralizar</button><button id="tracking">Sensores: ligados</button><button id="exit">Sair</button></div>
+</section>
+<script src="panorama.js"></script><script src="scenes.js"></script><script src="training360.js"></script>
+</body>
 </html>
