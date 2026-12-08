@@ -2,10 +2,11 @@
   'use strict';
   const $=id=>document.getElementById(id), P=window.Panorama360, scenes=window.TrainingScenes;
   const canvas=$('view'),ctx=canvas.getContext('2d'),rad=Math.PI/180;
+  const interaction=window.SSTInteraction,deck=new interaction.Deck(),dwell=new interaction.Dwell();
   const requested=Number(new URLSearchParams(location.search).get('scene'));
   let sceneIndex=Number.isInteger(requested)&&scenes[requested]?requested:0;
   let renderer,running=false,starting=false,stereo=false,lost=false,attempt=0;
-  let yaw=0,pitch=-18*rad,raw=null,calibration=null,useSensor=true,sensor=false,sensorYawOffset=0,sensorPitchOffset=-18*rad;
+  let yaw=0,pitch=0,raw=null,calibration=null,useSensor=true,sensor=false,sensorYawOffset=0,sensorPitchOffset=0;
   let phase='hunt',current=0,done=new Set(),score=0,feedback='',anchor=null;
   let targets=[],hover=null,hoverAt=0,blockedUntil=0,drag=null,raf=0,dirty=true,sensorTimer;
   const scene=()=>scenes[sceneIndex],setNotice=message=>{$('notice').textContent=message;};
@@ -30,7 +31,7 @@
     pitch=P.clamp(next.pitch-calibration.pitch+sensorPitchOffset,-85*rad,85*rad);dirty=true;
   }
   window.addEventListener('deviceorientation',pose);
-  function center(){calibration=raw;yaw=0;pitch=-18*rad;sensorYawOffset=yaw;sensorPitchOffset=pitch;anchor={yaw,pitch};hover=null;dirty=true;}
+  function center(){calibration=raw;pitch=0;sensorYawOffset=yaw;sensorPitchOffset=pitch;deck.reset(yaw,pitch);dwell.reset();anchor={yaw,pitch};hover=null;dirty=true;}
   async function start(vr){
     sound?.unlock();
     if(starting)return;const ticket=++attempt;starting=true;$('start').disabled=$('vrStart').disabled=true;$('status').textContent='';
@@ -38,14 +39,14 @@
       if(location.protocol==='file:')throw new Error('Para carregar o panorama com segurança, abra o site publicado ou execute node serve.cjs na pasta do projeto e acesse http://127.0.0.1:4173.');
       if(lost)throw new Error('A aceleração gráfica foi interrompida. Aguarde ou recarregue a página.');
       if(vr&&typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')useSensor=await DeviceOrientationEvent.requestPermission()==='granted';else useSensor=true;
-      stereo=vr;phase='hunt';done=new Set();score=0;sensor=false;raw=null;calibration=null;center();
+      stereo=vr;phase='hunt';done=new Set();score=0;sensor=false;raw=null;calibration=null;yaw=0;center();
       $('home').hidden=true;$('stage').hidden=false;$('loading').hidden=false;
       try{await document.documentElement.requestFullscreen();}catch{}
       try{await screen.orientation.lock('landscape');}catch{}
       if(!renderer)renderer=new P.Viewer($('panorama'));
       await renderer.load(`assets/${scene().file}-360.png`);if(ticket!==attempt)return;
       $('loading').hidden=true;running=true;anchor={yaw,pitch};dirty=true;sound?.start(scene().file);
-      setNotice(vr?'Mire por 2 segundos para selecionar • faça a prática sentado':'Arraste para olhar em 360° • clique nos marcadores • use também as setas');
+      setNotice(vr?'Mire por 1,5 segundo para selecionar • faça a prática sentado':'Arraste para olhar em 360° • clique nos marcadores • use também as setas');
       if(vr&&!window.isSecureContext)setNotice('Sensores exigem HTTPS no celular. Sem sensores, use toque fora dos óculos.');
       cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);clearTimeout(sensorTimer);
       if(vr)sensorTimer=setTimeout(()=>{if(running&&!sensor)setNotice('Sem dados dos sensores. Verifique as permissões ou use toque fora dos óculos.');},3500);
@@ -56,28 +57,31 @@
   function lines(value,width,size){ctx.font=`${size}px system-ui`;const result=[];let line='';for(const word of value.split(' ')){const next=line?`${line} ${word}`:word;if(line&&ctx.measureText(next).width>width){result.push(line);line=word;}else line=next;}if(line)result.push(line);return result;}
   function text(value,x,y,width,size=16,color='#eef8fa'){ctx.fillStyle=color;ctx.textAlign='center';const rows=lines(value,width,size);rows.forEach((line,i)=>ctx.fillText(line,x,y+i*size*1.35));return y+(rows.length-1)*size*1.35;}
   function button(label,x,y,w,h,action,id,eye,font=14){ctx.fillStyle=hover===id?'#387866':'#173743';ctx.fillRect(x-w/2,y,w,h);ctx.strokeStyle='#65ddbd';ctx.strokeRect(x-w/2,y,w,h);const rows=lines(label,w-20,font),top=y+(h-rows.length*font*1.35)/2+font;text(label,x,top,w-20,font);targets.push({x:x-w/2,y,w,h,action,id,eye});}
-  function gazePosition(x,w,h){if(phase==='hunt'||!stereo||!anchor)return[x+w/2,h/2];return[x+P.clamp(w/2+P.wrap(yaw-anchor.yaw)*w*1.4,12,w-12),P.clamp(h/2-(pitch-anchor.pitch)*h*1.6,12,h-12)];}
-  function transition(next){sound?.event(next==='feedback'?(feedback.startsWith('Resposta correta.')?'correct':'review'):next==='result'?'complete':'select');phase=next;anchor={yaw,pitch};hover=null;blockedUntil=performance.now()+550;dirty=true;if(next==='result'){try{localStorage.setItem('seguranca-vr-result',JSON.stringify({score,scene:scene().name}));}catch{}$('saved').textContent=`Última prática: ${score}/3 respostas corretas.`;}}
+  function gazePosition(x,w,h){if(phase==='hunt'||!stereo)return[x+w/2,h/2];const point=deck.pointer(yaw,pitch,w,h,performance.now());return[x+point[0],point[1]];}
+  function transition(next){sound?.event(next==='feedback'?(feedback.startsWith('Resposta correta.')?'correct':'review'):next==='result'?'complete':'select');if(next==='question')deck.reset(yaw,pitch);phase=next;anchor={yaw,pitch};hover=null;blockedUntil=performance.now()+550;dirty=true;if(next==='result'){try{localStorage.setItem('seguranca-vr-result',JSON.stringify({score,scene:scene().name}));}catch{}$('saved').textContent=`Última prática: ${score}/3 respostas corretas.`;}}
   function eye(x,w,h,eyeIndex){
     ctx.save();ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();ctx.fillStyle='#10252dd9';ctx.fillRect(x,0,w,70);
     text(`${scene().name.toUpperCase()} · 360°`,x+w/2,25,w-20,Math.min(14,w/24),'#a9c8d0');text(`Riscos identificados: ${done.size}/3`,x+w/2,51,w-20,16);
     if(phase==='hunt'){
-      scene().risks.forEach((risk,i)=>{const point=P.project(risk.u,risk.v,w,h,yaw,pitch);if(!point||point.x<24||point.x>w-24||point.y<96||point.y>h-65)return;
-        button(done.has(i)?`✓ ${i+1}`:`Inspecionar ${i+1}`,x+point.x,point.y-22,Math.min(140,w*.42),44,()=>{if(!done.has(i)){current=i;transition('question');}},`risk-${i}`,eyeIndex);
+      const visible=scene().risks.map((risk,i)=>({i,point:P.project(risk.u,risk.v,w,h,yaw,pitch)})).filter(({point})=>point&&point.x>0&&point.x<w).sort((a,b)=>a.point.x-b.point.x);
+      visible.forEach(({i,point},index)=>{
+        const px=visible.length===1?P.clamp(point.x,w*.23,w*.77):visible.length===2?w*(.25+index*.5):w*(index+1)/(visible.length+1),py=h*.52;
+        ctx.strokeStyle='#ffda85';ctx.beginPath();ctx.moveTo(x+px,py+23);ctx.lineTo(x+point.x,P.clamp(point.y,78,h-65));ctx.stroke();
+        button(done.has(i)?`✓ ${i+1}`:`Inspecionar ${i+1}`,x+px,py-24,Math.min(140,w/(visible.length+1)-10),48,()=>{if(!done.has(i)){current=i;transition('question');}},`risk-${i}`,eyeIndex);
       });
     }else{
       const max=w-46,scale=Math.min(1,h/440,w/420),size=Math.max(11,16*scale),bottom=h-65;
       ctx.fillStyle='#10252df5';ctx.fillRect(x+10,78,w-20,bottom-78);
       if(phase==='question'){
-        const risk=scene().risks[current],end=text(risk.question,x+w/2,99,max,size),top=end+size+12,gap=8,bh=Math.min(80,(bottom-top-gap-12)/2);
-        risk.options.forEach((option,i)=>button(option,x+w/2,top+i*(bh+gap),max,bh,()=>{const good=i===risk.correct;if(!done.has(current)){if(good)score++;done.add(current);}feedback=(good?'Resposta correta. ':'Vamos revisar. ')+risk.feedback;transition('feedback');},`answer-${i}`,eyeIndex,Math.max(11,size-1)));
+        const risk=scene().risks[current],row=interaction.row(w,h);text(risk.question,x+w/2,99,max,size);
+        risk.options.forEach((option,i)=>button(option,x+(i===0?row.left:row.right),row.top,row.width,row.height,()=>{const good=i===risk.correct;if(!done.has(current)){if(good)score++;done.add(current);}feedback=(good?'Resposta correta. ':'Vamos revisar. ')+risk.feedback;transition('feedback');},`answer-${i}`,eyeIndex,Math.max(11,size-1)));
       }
-      if(phase==='feedback'){text(feedback,x+w/2,103,max,size);button('Continuar',x+w/2,bottom-58,max,46,()=>transition(done.size===3?'result':'hunt'),'next',eyeIndex,size);}
-      if(phase==='result'){const end=text(`Prática concluída! ${score}/3 respostas corretas.`,x+w/2,105,max,size+2);text('Revise as condutas e os procedimentos da sua organização com o responsável pelo treinamento.',x+w/2,end+size+18,max,size);button('Repetir prática',x+w/2,bottom-58,max,46,()=>{done=new Set();score=0;transition('hunt');},'restart',eyeIndex,size);}
+      if(phase==='feedback'){text(feedback,x+w/2,88,max,Math.max(11,size-2));button('Continuar',x+w*.75,h*.52-23,w*.42,46,()=>transition(done.size===3?'result':'hunt'),'next',eyeIndex,size);}
+      if(phase==='result'){text(`Prática concluída! ${score}/3 respostas corretas.`,x+w/2,94,max,size+2);text('Revise as condutas com o responsável.',x+w/2,132,max,Math.max(11,size-2));button('Repetir prática',x+w*.75,h*.52-23,w*.42,46,()=>{done=new Set();score=0;transition('hunt');},'restart',eyeIndex,size);}
     }
     const[cx,cy]=gazePosition(x,w,h);if(stereo){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.stroke();if(hover){ctx.strokeStyle='#65ddbd';ctx.lineWidth=4;ctx.beginPath();ctx.arc(cx,cy,12,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,(performance.now()-hoverAt)/2000));ctx.stroke();}}ctx.lineWidth=1;ctx.restore();
   }
-  function activate(target){hover=null;target.action();dirty=true;}
+  function activate(target){dwell.latched=true;hover=null;target.action();dirty=true;}
   function frame(now){
     if(!running)return;const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.5),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
     if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;dirty=true;}
@@ -86,9 +90,9 @@
     if(stereo){eye(0,w/2,h,0);eye(w/2,w/2,h,1);ctx.fillStyle='#000';ctx.fillRect(w/2-1,0,2,h);}else eye(0,w,h,0);
     const[cx,cy]=gazePosition(0,stereo?w/2:w,h),portrait=stereo&&h>w;
     if(portrait){ctx.fillStyle='#10252df5';ctx.fillRect(0,h/2-50,w,100);text('Gire o celular para a horizontal.',w/2,h/2,w-20,18);}
-    const target=stereo&&!portrait&&now>blockedUntil?targets.find(t=>t.eye===0&&cx>=t.x&&cx<=t.x+t.w&&cy>=t.y&&cy<=t.y+t.h):null;
-    if(target){if(hover!==target.id){hover=target.id;hoverAt=now;}else if(now-hoverAt>=2000)activate(target);}else hover=null;
-    $('mode').textContent=stereo?'Tela única':'Tela dividida';$('tracking').textContent=useSensor?'Sensores: ligados':'Sensores: desligados';raf=requestAnimationFrame(frame);
+    const target=interaction.pick(targets,cx,cy,dwell.id);
+    if(dwell.update(target?.id,now,!stereo||portrait||now<=blockedUntil))activate(target);else{hover=dwell.latched?null:target?.id;hoverAt=now-dwell.progress*2000;}
+    $('notice').hidden=phase!=='hunt';$('mode').textContent=stereo?'Tela única':'Tela dividida';$('tracking').textContent=useSensor?'Sensores: ligados':'Sensores: desligados';raf=requestAnimationFrame(frame);
   }
   canvas.addEventListener('pointerdown',e=>{if(!running)return;drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false};canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>7)drag.moved=true;if(phase==='hunt'&&drag.moved){useSensor=false;yaw=P.wrap(drag.yaw-dx*.004);pitch=P.clamp(drag.pitch+dy*.004,-85*rad,85*rad);dirty=true;}});

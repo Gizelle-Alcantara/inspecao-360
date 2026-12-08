@@ -19,9 +19,9 @@ test('page controller completes the full course using its real UI handlers',asyn
     screen:{orientation:{unlock(){}}},navigator:{getGamepads:()=>[]},matchMedia:()=>({matches:false}),
     requestAnimationFrame:fn=>{frame=fn;return 1;},cancelAnimationFrame:()=>{frame=null;},setTimeout:()=>1,clearTimeout(){},addEventListener:(type,fn)=>{events[type]=fn;},
     THREE:{...THREE,WebGLRenderer:Renderer,TextureLoader:Loader},buildEnvironment,ConfinedSpace:require('../public/confined-model.js')};
-  context.window=context;
+  context.window=context;context.SSTInteraction=require('../public/interaction.js');
   const code=fs.readFileSync(path.join(__dirname,'../public/confined.js'),'utf8').replace(/^import .*;\r?\n/gm,'');
-  vm.runInNewContext(code,context);await ids.begin.onclick();
+  vm.runInNewContext(code+'\nglobalThis.comfortTest={sim,deck,markers,setView:(y,p)=>{yaw=y;pitch=p;dirty=true;}};',context);await ids.begin.onclick();
   const tick=()=>{now+=50;const fn=frame;frame=null;assert.ok(fn);fn(now);};
   const run=seconds=>{for(let i=0;i<Math.ceil(seconds/.05);i++)tick();};
   const key=(name,seconds)=>{events.keydown({key:name,repeat:false,preventDefault(){}});run(seconds);events.keyup({key:name});};
@@ -33,4 +33,13 @@ test('page controller completes the full course using its real UI handlers',asyn
   key('w',2);assert.match(ids.action.textContent,/Sair/);ids.action.onclick();
   assert.equal(ids.report.hidden,false);assert.match(ids.reportBody.innerHTML,/✓ Condição comunicada/);assert.match(ids.reportBody.innerHTML,/✓ Saída para a área externa/);
   assert.ok(draws>20);ids.finish.onclick();assert.equal(ids.intro.hidden,false);
+  // Real controller gaze path: advance, release, advance, descend, all at level pitch.
+  await ids.begin.onclick();await ids.vr.onclick();run(.2);
+  const api=context.comfortTest;assert.equal(api.markers().find(m=>m.id==='advance').slot,'left');
+  api.setView(.15625,0);run(4);assert.ok(Math.abs(api.sim.distance-.9)<.01);
+  run(4);assert.ok(Math.abs(api.sim.distance-.9)<.01,'held gaze must not repeat walking');
+  api.setView(0,0);run(.4);api.setView(.15625,0);run(4);assert.ok(Math.abs(api.sim.distance-1.8)<.01);
+  assert.equal(api.markers().find(m=>m.id==='descend').slot,'right');
+  api.setView(0,0);run(.4);api.setView(-.15625,0);run(12);assert.equal(api.sim.phase,'inside');
+  assert.equal(api.sim.autoStep,null,'held descent gaze must not trigger another action after climbing');
 });

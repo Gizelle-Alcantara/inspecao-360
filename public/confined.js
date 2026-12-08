@@ -5,11 +5,13 @@ const $=id=>document.getElementById(id),sim=new window.ConfinedSpace.Simulation(
 const sound=window.EnvironmentAudio?new window.EnvironmentAudio.Soundscape():null;
 sound?.mount($('soundControls'),()=>'confinado',()=>active);
 const overlay=$('overlay'),ctx=overlay.getContext('2d');
+const interaction=window.SSTInteraction,deck=new interaction.Deck(-1),dwell=new interaction.Dwell();
 const keys=new Set(),touch=new Set(),rad=Math.PI/180;
 let renderer,scene,camera,hemi,daylight,torch,torchTarget,ready=false,active=false,vr=false,frameId,last=0;
-let yaw=0,pitch=-.25,drag=null,lampOn=true,dirty=true,uiAt=0,previousPhase='',announcedIncident=false;
+let yaw=0,pitch=0,drag=null,lampOn=true,dirty=true,uiAt=0,previousPhase='',announcedIncident=false;
 let raw=null,calibration=null,sensorOffset={yaw:0,pitch:0},sensorReceived=false,sensorTimer;
 let hits=[],hold=null,holdStart=0,cooldown=0,gamepadButtons=[],lastPose='';
+let gazePoint=[0,0];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const say=(message,warning=false)=>{$('message').textContent=message;$('message').classList.toggle('warning',warning);};
 const setText=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
@@ -55,7 +57,7 @@ async function begin(){
   $('begin').disabled=true;$('begin').textContent='Preparando ambiente…';$('error').textContent='';$('loading').hidden=false;
   try{
     if(location.protocol==='file:')throw Error('Abra pelo site publicado ou execute node serve.cjs e acesse http://127.0.0.1:4173.');
-    await initialize();sim.reset();yaw=0;pitch=-.25;lampOn=true;active=true;last=performance.now();previousPhase='surface';announcedIncident=false;dirty=true;lastPose='';
+    await initialize();sim.reset();yaw=0;pitch=0;deck.reset(yaw,pitch);dwell.reset();lampOn=true;active=true;last=performance.now();previousPhase='surface';announcedIncident=false;dirty=true;lastPose='';
     $('intro').hidden=true;$('play').hidden=false;$('report').hidden=true;$('pausePanel').hidden=true;$('loading').hidden=true;
     say('Siga a faixa amarela até a escada. Desça somente pelo comando de acesso.');
     sound?.start('confinado');resize();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(frame);
@@ -69,12 +71,12 @@ function stop(){
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});try{screen.orientation.unlock();}catch{}
 }
 function calibrate(){calibration=raw;sensorOffset={yaw,pitch};}
-function center(){yaw=sim.ascended?Math.PI:0;pitch=-.25;calibrate();dirty=true;hold=null;}
+function center(){pitch=0;calibrate();deck.reset(yaw,pitch);dwell.reset();dirty=true;hold=null;}
 async function toggleVR(){
   if(vr){vr=false;document.body.classList.remove('vr');resize();return;}
   try{
     if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted'){say('Sem permissão dos sensores. Use a tela comum ou um controle Bluetooth.');return;}
-    vr=true;sensorReceived=false;calibrate();document.body.classList.add('vr');
+    vr=true;sensorReceived=false;calibrate();deck.reset(yaw,pitch);dwell.reset();document.body.classList.add('vr');
     try{await document.documentElement.requestFullscreen();}catch{}
     try{await screen.orientation.lock('landscape');}catch{}
     resize();clearTimeout(sensorTimer);sensorTimer=setTimeout(()=>{if(vr&&!sensorReceived){vr=false;document.body.classList.remove('vr');resize();say('O navegador não enviou dados dos sensores. Verifique as permissões e use HTTPS no Xiaomi.');}},4000);
@@ -93,9 +95,10 @@ function toggleLamp(){lampOn=!lampOn;sound?.event('lamp');dirty=true;}
 function perform(action){
   if(action==='report'){vr=false;document.body.classList.remove('vr');$('report').hidden=false;resize();return;}
   if(sim.paused||sim.finished)return;
-  if(action==='advance'){sim.step(yaw);}
-  if(action==='descend'&&sim.descend()){if(!vr){yaw=Math.PI;pitch=-.3;}say('Descida controlada pela escada. Você pode pausar a qualquer momento.');}
-  if(action==='ascend'&&sim.ascend()){if(!vr){yaw=Math.PI;pitch=.35;}say('Retornando ao acesso externo pela escada.');}
+  if(action==='advance'){sim.step(vr?deck.yaw:yaw);}
+  if(action==='back'){sim.step((vr?deck.yaw:yaw)+Math.PI);}
+  if(action==='descend'&&sim.descend()){if(!vr){yaw=Math.PI;pitch=0;}say('Descida controlada pela escada. Você pode pausar a qualquer momento.');}
+  if(action==='ascend'&&sim.ascend()){if(!vr){yaw=Math.PI;pitch=0;}say('Retornando ao acesso externo pela escada.');}
   if(action==='talk'&&sim.communicate()){sound?.event('radio');say(sim.incident?'Vigia informado sobre a redução da iluminação. Retorne à escada e saia.':'Comunicação simulada estabelecida com o vigia.',sim.incident);}
   if(action==='leave'&&sim.leave())report();
   cooldown=performance.now()+950;hold=null;dirty=true;
@@ -114,19 +117,17 @@ function updateHud(){
   setText('action',label);$('action').disabled=!(a.descend||a.ascend||a.leave);setText('lamp',lampOn?'Lanterna: ligada · L':'Lanterna: desligada · L');setText('vr',vr?'Tela comum':'Tela dividida');
 }
 function markers(){
-  const p=sim.position,result=[],forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-  if(sim.finished&&vr){const target=new THREE.Vector3(p.x,p.y,p.z).add(new THREE.Vector3(0,0,-2).applyEuler(new THREE.Euler(pitch,yaw,0,'YXZ')));return[{id:'report',text:'Prática concluída · Ver relatório',position:target,action:'report',color:'#c9efa0'}];}
-  if(!sim.motion&&!sim.finished&&!sim.paused){
-    const next={x:p.x+forward.x*.9,z:p.z+forward.z*.9};
-    if(sim.allowed(next.x,next.z)&&(!sim.incident||next.z>=p.z)){
-      const target=new THREE.Vector3(p.x,p.y-1.45,p.z).addScaledVector(forward,2.05);
-      result.push({id:'advance',text:'Avançar 0,9 m',position:target,action:'advance',color:'#c9efa0'});
-    }
-    if(sim.actions.descend)result.push({id:'descend',text:'Descer 8 m',position:new THREE.Vector3(0,7.4,1.35),action:'descend',color:'#f1cf7a'});
-    if(sim.actions.ascend)result.push({id:'ascend',text:'Subir pela escada',position:new THREE.Vector3(0,-.05,1.3),action:'ascend',color:'#f1cf7a'});
-    if(sim.actions.leave)result.push({id:'leave',text:'Sair para área externa',position:new THREE.Vector3(0,7.6,5.6),action:'leave',color:'#c9efa0'});
-    if(sim.incident&&!sim.communicated){const target=new THREE.Vector3(p.x,p.y+.5,p.z).addScaledVector(forward,2.4);result.push({id:'talk',text:'Comunicar ao vigia',position:target,action:'talk',color:'#ffd18a'});}
-  }
+  const p=sim.position,result=[],heading=vr?deck.yaw:yaw;
+  const add=(id,text,slot,color='#c9efa0')=>result.push({id,text,slot,action:id,color});
+  if(sim.finished&&vr){add('report','Ver relatório','right');return result;}
+  if(sim.motion||sim.finished||sim.paused||sim.autoStep)return result;
+  const canStep=angle=>{const x=p.x-Math.sin(angle)*.9,z=p.z-Math.cos(angle)*.9;return sim.allowed(x,z)&&(!sim.incident||z>=p.z);};
+  if(canStep(heading))add('advance','Avançar 0,9 m','left');
+  if(sim.actions.descend)add('descend','Descer pela escada','right','#f1cf7a');
+  else if(sim.actions.ascend)add('ascend','Subir pela escada','right','#f1cf7a');
+  else if(sim.actions.leave)add('leave','Sair da área','right');
+  else if(canStep(heading+Math.PI))add('back','Recuar 0,9 m','right');
+  if(vr&&sim.incident&&!sim.communicated)add('talk','Comunicar vigia','top','#ffd18a');
   return result;
 }
 function drawEye(x,w,h,eyeIndex,marks){
@@ -137,13 +138,11 @@ function drawEye(x,w,h,eyeIndex,marks){
     if(sim.incident){ctx.fillStyle='#452c1de8';ctx.fillRect(x+8,72,w-16,28);ctx.fillStyle='#ffda9c';ctx.font='11px system-ui';ctx.fillText(sim.communicated?'Retorne à escada e saia':'Comunique ao vigia e retorne',x+w/2,90);}
   }
   for(const marker of marks){
-    const position=marker.position.clone().project(camera);if(position.z<0||position.z>1)continue;
-    const px=x+(position.x+1)*w/2,py=(1-position.y)*h/2,mw=Math.min(w-28,marker.text.length*6.7+24),mh=38;
-    if(px<x+mw/2+4||px>x+w-mw/2-4||py<110||py>h-48)continue;
+    const px=x+w*(marker.slot==='left'?.25:marker.slot==='right'?.75:.5),py=h*(marker.slot==='top'?.32:.52),mw=Math.min(w*.42,180),mh=Math.min(56,Math.max(44,h*.13));
     ctx.fillStyle=hold===marker.id?'#3c6655ef':'#102b36e8';ctx.strokeStyle=marker.color;ctx.lineWidth=1.5;ctx.fillRect(px-mw/2,py-mh/2,mw,mh);ctx.strokeRect(px-mw/2,py-mh/2,mw,mh);ctx.fillStyle=marker.color;ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.fillText(marker.text,px,py+4);
     hits.push({id:marker.id,x:px-mw/2,y:py-mh/2,w:mw,h:mh,eye:eyeIndex,action:marker.action});
   }
-  if(vr){const cx=x+w/2,cy=h/2;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,5,0,Math.PI*2);ctx.stroke();if(hold){ctx.strokeStyle='#d9f88a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(cx,cy,12,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp((performance.now()-holdStart)/2000,0,1));ctx.stroke();}}
+  if(vr){const cx=x+gazePoint[0],cy=gazePoint[1];ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,5,0,Math.PI*2);ctx.stroke();if(hold){ctx.strokeStyle='#d9f88a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(cx,cy,12,-Math.PI/2,-Math.PI/2+Math.PI*2*dwell.progress);ctx.stroke();}ctx.fillStyle='#d2e4e4';ctx.textAlign='center';ctx.font='11px system-ui';ctx.fillText(dwell.latched?'Volte a mira ao centro para outra ação':'Olhe levemente para os lados para selecionar',x+w/2,h*.52+58);}
   ctx.restore();
 }
 function pollGamepad(dt){
@@ -161,8 +160,8 @@ function frame(now){
   const before={...sim.position};sim.update(dt,{forward,strafe,yaw});
   if(!sim.paused){sound?.movement(Math.hypot(sim.position.x-before.x,sim.position.y-before.y,sim.position.z-before.z),!!sim.motion||['descending','ascending'].includes(previousPhase));sound?.enclosure(sim.depth);}
   if(previousPhase!==sim.phase){
-    if(sim.phase==='inside'){if(!vr){yaw=0;pitch=-.08;}say('Percorra o corredor. A luz ambiente diminui à medida que você se afasta da entrada.');}
-    if(sim.phase==='surface'&&sim.ascended){if(!vr){yaw=Math.PI;pitch=-.15;}say('Você alcançou o acesso externo. Afaste-se da abertura e selecione Sair.');}
+    if(sim.phase==='inside'){if(!vr){yaw=0;pitch=0;}say('Percorra o corredor. A luz ambiente diminui à medida que você se afasta da entrada.');}
+    if(sim.phase==='surface'&&sim.ascended){if(!vr){yaw=Math.PI;pitch=0;}say('Você alcançou o acesso externo. Afaste-se da abertura e selecione Sair.');}
     previousPhase=sim.phase;
   }
   if(sim.incident&&!announcedIncident){announcedIncident=true;sound?.event('alarm');say('Redução da iluminação de trabalho: interrompa o avanço, comunique ao vigia e retorne à saída.',true);}
@@ -173,6 +172,7 @@ function frame(now){
   torch.intensity=lampOn?70*light.task:0;torch.position.copy(camera.position);const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);torchTarget.position.copy(camera.position).addScaledVector(direction,5);
   scene.background.set(0x9eafb6).lerp(new THREE.Color(0x08121b),1-light.ambient);scene.fog.color.copy(scene.background);
   const w=innerWidth,h=innerHeight,dpr=overlay.width/w;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);hits=[];
+  gazePoint=deck.pointer(yaw,pitch,vr?w/2:w,h,now);
   const marks=markers(),basePosition=camera.position.clone(),right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
   renderer.setScissorTest(vr);
   for(let i=0;i<(vr?2:1);i++){
@@ -182,8 +182,8 @@ function frame(now){
   }
   camera.position.copy(basePosition);dirty=false;
   if(vr&&h>w){ctx.fillStyle='#10212cf5';ctx.fillRect(0,h/2-45,w,90);ctx.fillStyle='#fff';ctx.font='18px system-ui';ctx.textAlign='center';ctx.fillText('Gire o celular para a horizontal',w/2,h/2);}
-  const cx=vr?w/4:w/2,cy=h/2,target=vr&&w>h&&!sim.paused&&now>cooldown?hits.find(hit=>hit.eye===0&&cx>=hit.x&&cx<=hit.x+hit.w&&cy>=hit.y&&cy<=hit.y+hit.h):null;
-  if(target){if(hold!==target.id){hold=target.id;holdStart=now;}else if(now-holdStart>=2000)perform(target.action);}else hold=null;
+  const target=interaction.pick(hits,gazePoint[0],gazePoint[1],dwell.id);
+  if(dwell.update(target?.id,now,!vr||w<=h||sim.paused||!!sim.motion||!!sim.autoStep||now<=cooldown)){perform(target.action);}else hold=dwell.latched?null:target?.id;
   frameId=requestAnimationFrame(frame);
 }
 
