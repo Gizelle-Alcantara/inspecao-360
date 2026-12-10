@@ -3,6 +3,7 @@
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
   const SURFACE=6,FLOOR=-2,EYE=1.65;
+  const WALK_SPEED=2.1,STEP_SPEED=2.1,STEP_DISTANCE=1.8,COLLISION_STEP=.06;
   class Simulation{
     constructor(){this.reset();}
     reset(){
@@ -43,16 +44,19 @@
     ascend(){if(!this.actions.ascend||this.paused)return false;this.phase='ascending';this.motion={elapsed:0,duration:9,from:{...this.position}};this.autoStep=null;return true;}
     leave(){if(!this.actions.leave||this.paused)return false;this.finished=true;this.phase='finished';return true;}
     communicate(){if(this.finished||this.paused)return false;if(this.incident)this.communicated=true;return true;}
-    step(yaw){if(this.paused||this.finished||this.motion||this.autoStep)return false;this.autoStep={yaw,remaining:.9};return true;}
+    step(yaw){if(this.paused||this.finished||this.motion||this.autoStep)return false;this.autoStep={yaw,remaining:STEP_DISTANCE};return true;}
     move(strafe,forward,yaw,distance){
       const length=Math.hypot(strafe,forward);if(!length)return 0;
       strafe/=Math.max(1,length);forward/=Math.max(1,length);
       const dx=(Math.cos(yaw)*strafe-Math.sin(yaw)*forward)*distance;
       const dz=(-Math.sin(yaw)*strafe-Math.cos(yaw)*forward)*distance;
       const p=this.position,oldX=p.x,oldZ=p.z;
-      // Once illumination fails, further advance is stopped; retreat remains available.
-      if(this.allowed(p.x+dx,p.z))p.x+=dx;
-      if((!this.incident||dz>=0)&&this.allowed(p.x,p.z+dz))p.z+=dz;
+      // Check the whole path in small increments, including at the faster speed.
+      const count=Math.max(1,Math.ceil(distance/COLLISION_STEP));
+      for(let i=0;i<count;i++){
+        if(this.allowed(p.x+dx/count,p.z))p.x+=dx/count;
+        if((!this.incident||dz>=0)&&this.allowed(p.x,p.z+dz/count))p.z+=dz/count;
+      }
       const moved=Math.hypot(p.x-oldX,p.z-oldZ);this.distance+=moved;return moved;
     }
     update(dt,input={}){
@@ -70,13 +74,13 @@
         if(t>=1){if(this.phase==='descending'){this.phase='inside';this.descended=true;this.position={x:0,y:FLOOR+EYE,z:.7};}else{this.phase='surface';this.ascended=true;this.position={x:0,y:SURFACE+EYE,z:2.2};}this.motion=null;}
       }else{
         const forward=input.forward||0,strafe=input.strafe||0;
-        if(forward||strafe){this.autoStep=null;this.move(strafe,forward,input.yaw||0,dt*1.15);}
-        else if(this.autoStep){const s=this.autoStep,amount=Math.min(s.remaining,dt*1.05),moved=this.move(0,1,s.yaw,amount);s.remaining-=amount;if(s.remaining<.001||moved<.0001)this.autoStep=null;}
+        if(forward||strafe){this.autoStep=null;this.move(strafe,forward,input.yaw||0,dt*WALK_SPEED);}
+        else if(this.autoStep){const s=this.autoStep,amount=Math.min(s.remaining,dt*STEP_SPEED),moved=this.move(0,1,s.yaw,amount);s.remaining-=amount;if(s.remaining<.001||moved<.0001)this.autoStep=null;}
         if(this.phase==='inside'&&this.position.z<=-14){this.explored=true;this.incident=true;this.autoStep=null;}
       }
       this.maxDepth=Math.max(this.maxDepth,this.depth);
     }
     get summary(){return{descended:this.descended,explored:this.explored,communicated:this.communicated,ascended:this.ascended,exited:this.finished,elapsed:Math.round(this.elapsed),distance:Math.round(this.distance*10)/10,maxDepth:this.maxDepth};}
   }
-  const api={Simulation,SURFACE,FLOOR,EYE};if(typeof module==='object'&&module.exports)module.exports=api;else root.ConfinedSpace=api;
+  const api={Simulation,SURFACE,FLOOR,EYE,WALK_SPEED,STEP_SPEED,STEP_DISTANCE,COLLISION_STEP};if(typeof module==='object'&&module.exports)module.exports=api;else root.ConfinedSpace=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

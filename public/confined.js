@@ -121,12 +121,13 @@ function markers(){
   const add=(id,text,slot,color='#c9efa0')=>result.push({id,text,slot,action:id,color});
   if(sim.finished&&vr){add('report','Ver relatório','right');return result;}
   if(sim.motion||sim.finished||sim.paused||sim.autoStep)return result;
-  const canStep=angle=>{const x=p.x-Math.sin(angle)*.9,z=p.z-Math.cos(angle)*.9;return sim.allowed(x,z)&&(!sim.incident||z>=p.z);};
-  if(canStep(heading))add('advance','Avançar 0,9 m','left');
+  const stride=window.ConfinedSpace.COLLISION_STEP,stepLabel=window.ConfinedSpace.STEP_DISTANCE.toFixed(1).replace('.',',');
+  const canStep=angle=>{const x=p.x-Math.sin(angle)*stride,z=p.z-Math.cos(angle)*stride;return sim.allowed(x,z)&&(!sim.incident||z>=p.z);};
+  if(canStep(heading))add('advance',`Avançar ${stepLabel} m`,'left');
   if(sim.actions.descend)add('descend','Descer pela escada','right','#f1cf7a');
   else if(sim.actions.ascend)add('ascend','Subir pela escada','right','#f1cf7a');
   else if(sim.actions.leave)add('leave','Sair da área','right');
-  else if(canStep(heading+Math.PI))add('back','Recuar 0,9 m','right');
+  else if(canStep(heading+Math.PI))add('back',`Recuar ${stepLabel} m`,'right');
   if(vr&&sim.incident&&!sim.communicated)add('talk','Comunicar vigia','top','#ffd18a');
   return result;
 }

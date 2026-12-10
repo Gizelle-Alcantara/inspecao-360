@@ -33,13 +33,14 @@ test('page controller completes the full course using its real UI handlers',asyn
   key('w',2);assert.match(ids.action.textContent,/Sair/);ids.action.onclick();
   assert.equal(ids.report.hidden,false);assert.match(ids.reportBody.innerHTML,/✓ Condição comunicada/);assert.match(ids.reportBody.innerHTML,/✓ Saída para a área externa/);
   assert.ok(draws>20);ids.finish.onclick();assert.equal(ids.intro.hidden,false);
-  // Real controller gaze path: advance, release, advance, descend, all at level pitch.
+  // One longer gaze step reaches the ladder; holding gaze must not repeat it.
   await ids.begin.onclick();await ids.vr.onclick();run(.2);
   const api=context.comfortTest;assert.equal(api.markers().find(m=>m.id==='advance').slot,'left');
-  api.setView(.15625,0);run(4);assert.ok(Math.abs(api.sim.distance-.9)<.01);
-  run(4);assert.ok(Math.abs(api.sim.distance-.9)<.01,'held gaze must not repeat walking');
-  api.setView(0,0);run(.4);api.setView(.15625,0);run(4);assert.ok(Math.abs(api.sim.distance-1.8)<.01);
+  api.setView(.15625,0);run(4);assert.ok(Math.abs(api.sim.distance-1.8)<.01);
+  run(4);assert.ok(Math.abs(api.sim.distance-1.8)<.01,'held gaze must not repeat walking');
   assert.equal(api.markers().find(m=>m.id==='descend').slot,'right');
   api.setView(0,0);run(.4);api.setView(-.15625,0);run(12);assert.equal(api.sim.phase,'inside');
   assert.equal(api.sim.autoStep,null,'held descent gaze must not trigger another action after climbing');
+  api.sim.position.z=1.1;api.setView(Math.PI,0);api.deck.reset(Math.PI,0);
+  assert.ok(api.markers().some(m=>m.id==='advance'),'near a boundary, offer the available partial step');
 });

@@ -39,8 +39,18 @@ test('corridor walls block movement; retreat can happen before reaching the inci
   assert.equal(s.ascend(),true,'early retreat must remain possible');advance(s,10);assert.equal(s.explored,false);
 });
 test('gaze steps are finite and stop at the shaft opening',()=>{
-  const s=new Simulation();s.step(0);advance(s,2);assert.ok(Math.abs(s.distance-.9)<1e-8);assert.equal(s.autoStep,null);
+  const s=new Simulation();s.step(0);advance(s,2);assert.ok(Math.abs(s.distance-1.8)<1e-8);assert.equal(s.autoStep,null);
   for(let i=0;i<8;i++){s.step(0);advance(s,2);}assert.ok(s.position.z>=1.9);assert.equal(s.depth,0);
+});
+test('walking covers over a metre in half a second and a gaze step completes in under a second',()=>{
+  const s=new Simulation();descend(s);const initial=s.position.z;
+  advance(s,.5,{forward:1,yaw:0});assert.ok(initial-s.position.z>=1);
+  const before=s.distance;assert.equal(s.step(0),true);advance(s,.95);
+  assert.equal(s.autoStep,null);assert.ok(Math.abs(s.distance-before-1.8)<1e-8);
+});
+test('longer steps stop at a nearby boundary instead of requiring the whole distance to fit',()=>{
+  const s=new Simulation();descend(s);s.position.z=1.1;s.step(Math.PI);advance(s,2);
+  assert.ok(s.position.z>1.1&&s.position.z<=1.34);assert.equal(s.autoStep,null);assert.equal(s.actions.ascend,true);
 });
 test('rendered geometry has a clear entry shaft and a continuous corridor',async()=>{
   const THREE=await import(pathToFileURL(path.join(__dirname,'../public/vendor/three.module.js')).href);
